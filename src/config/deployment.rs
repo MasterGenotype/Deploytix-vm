@@ -84,6 +84,18 @@ pub struct HypervisorConfig {
     /// Storage pool path for VM disk images
     #[serde(default = "default_storage_pool")]
     pub storage_pool: String,
+
+    /// LVM volume group name for LVM disk images (only used when disk_format = "lvm")
+    #[serde(default = "default_lvm_vg")]
+    pub lvm_vg: String,
+
+    /// Xen dom0 memory allocation string (e.g. "2048M,max:4096M"), Xen only
+    #[serde(default = "default_dom0_mem")]
+    pub dom0_mem: String,
+
+    /// Xen dom0 maximum vCPU count, Xen only
+    #[serde(default = "default_dom0_vcpus")]
+    pub dom0_vcpus: u32,
 }
 
 impl Default for HypervisorConfig {
@@ -92,6 +104,9 @@ impl Default for HypervisorConfig {
             hypervisor_type: HypervisorType::Kvm,
             enable_libvirt: true,
             storage_pool: default_storage_pool(),
+            lvm_vg: default_lvm_vg(),
+            dom0_mem: default_dom0_mem(),
+            dom0_vcpus: default_dom0_vcpus(),
         }
     }
 }
@@ -102,6 +117,18 @@ fn default_true() -> bool {
 
 fn default_storage_pool() -> String {
     "/var/lib/libvirt/images".to_string()
+}
+
+fn default_lvm_vg() -> String {
+    "vg-vms".to_string()
+}
+
+fn default_dom0_mem() -> String {
+    "2048M,max:4096M".to_string()
+}
+
+fn default_dom0_vcpus() -> u32 {
+    4
 }
 
 // ── Network ─────────────────────────────────────────────────────────────────
@@ -382,7 +409,8 @@ impl VmConfig {
                 memory_mib: 4096,
                 disk_size_gib: 64,
                 disk_format: DiskFormat::Qcow2,
-                iso_path: "/path/to/artix.iso".to_string(),
+                // Set iso_path to the actual ISO before running `create`
+                iso_path: String::new(),
                 init: InitSystem::Runit,
                 desktop: DesktopEnvironment::None,
                 filesystem: Filesystem::Btrfs,
@@ -419,11 +447,25 @@ impl VmConfig {
             false
         };
         let storage_pool = prompt_input("Storage pool path", Some("/var/lib/libvirt/images"))?;
+        let lvm_vg = prompt_input("LVM volume group (only used for LVM disk format)", Some("vg-vms"))?;
+
+        let (dom0_mem, dom0_vcpus) = if hypervisor_type == HypervisorType::Xen {
+            let mem = prompt_input("Xen dom0 memory (e.g. 2048M,max:4096M)", Some("2048M,max:4096M"))?;
+            let vcpus: u32 = prompt_input("Xen dom0 maximum vCPUs", Some("4"))?
+                .parse()
+                .map_err(|_| DeploytixVmError::ConfigError("Invalid vCPU count".into()))?;
+            (mem, vcpus)
+        } else {
+            (default_dom0_mem(), default_dom0_vcpus())
+        };
 
         let hypervisor = HypervisorConfig {
             hypervisor_type,
             enable_libvirt,
             storage_pool,
+            lvm_vg,
+            dom0_mem,
+            dom0_vcpus,
         };
 
         // Network
@@ -561,7 +603,12 @@ impl VmConfig {
                     "Guest disk must be at least 8 GiB".into(),
                 ));
             }
-            if !guest.iso_path.is_empty() && !std::path::Path::new(&guest.iso_path).exists() {
+            if guest.iso_path.is_empty() {
+                return Err(DeploytixVmError::ValidationError(
+                    "Guest ISO path cannot be empty; set 'iso_path' in the [guest] section".into(),
+                ));
+            }
+            if !std::path::Path::new(&guest.iso_path).exists() {
                 return Err(DeploytixVmError::IsoNotFound(guest.iso_path.clone()));
             }
         }

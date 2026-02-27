@@ -28,7 +28,8 @@ pub fn kvm_packages(
             pkgs.push("bridge-utils".to_string());
         }
         NetworkMode::Nat => {
-            pkgs.push("dnsmasq".to_string());
+            // libvirt manages its own dnsmasq instance for the default network;
+            // installing system dnsmasq separately would conflict on port 53.
         }
         NetworkMode::None => {}
     }
@@ -48,8 +49,3 @@ pub fn xen_packages(init: &InitSystem) -> Vec<String> {
     ]
 }
 
-/// Return common packages needed regardless of hypervisor
-#[allow(dead_code)]
-pub fn common_packages() -> Vec<String> {
-    vec!["wget".to_string(), "curl".to_string()]
-}

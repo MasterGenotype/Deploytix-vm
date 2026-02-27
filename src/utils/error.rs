@@ -3,7 +3,6 @@
 use thiserror::Error;
 
 #[derive(Error, Debug)]
-#[allow(dead_code)]
 pub enum DeploytixVmError {
     #[error("Must be run as root")]
     NotRoot,
@@ -11,38 +10,17 @@ pub enum DeploytixVmError {
     #[error("Virtualization not supported: {0}")]
     NoVirtSupport(String),
 
-    #[error("Hypervisor not found: {0}")]
-    HypervisorNotFound(String),
-
-    #[error("Hypervisor error: {0}")]
-    HypervisorError(String),
-
     #[error("VM not found: {0}")]
     VmNotFound(String),
 
     #[error("VM already exists: {0}")]
     VmAlreadyExists(String),
 
-    #[error("VM is running: {0}")]
-    VmRunning(String),
-
-    #[error("Network error: {0}")]
-    NetworkError(String),
-
-    #[error("Disk image error: {0}")]
-    DiskImageError(String),
-
     #[error("ISO not found: {0}")]
     IsoNotFound(String),
 
     #[error("Chroot target not found: {0}")]
     ChrootNotFound(String),
-
-    #[error("Package installation failed: {0}")]
-    PackageError(String),
-
-    #[error("Service error: {0}")]
-    ServiceError(String),
 
     #[error("Command failed: {command}\n{stderr}")]
     CommandFailed { command: String, stderr: String },

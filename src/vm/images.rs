@@ -34,9 +34,10 @@ pub fn create_disk_image(
             cmd.run("qemu-img", &["create", "-f", "raw", &image_path, &size])?;
         }
         DiskFormat::Lvm => {
-            info!("Creating LVM logical volume: {} ({})", guest.name, size);
-            cmd.run("lvcreate", &["-L", &size, "-n", &guest.name, "vg-vms"])?;
-            return Ok(format!("/dev/vg-vms/{}", guest.name));
+            let vg = &hypervisor.lvm_vg;
+            info!("Creating LVM logical volume: {}/{} ({})", vg, guest.name, size);
+            cmd.run("lvcreate", &["-L", &size, "-n", &guest.name, vg])?;
+            return Ok(format!("/dev/{}/{}", vg, guest.name));
         }
     }
 

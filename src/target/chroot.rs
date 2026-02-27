@@ -10,6 +10,12 @@ use crate::utils::error::Result;
 use std::process::Output;
 use tracing::info;
 
+/// Wrap a string in single quotes for safe use inside `bash -c '...'`.
+/// Any embedded single quotes are escaped as `'\''`.
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
 /// Target that operates inside a chroot
 pub struct ChrootTarget {
     root: String,
@@ -78,25 +84,33 @@ impl TargetSystem for ChrootTarget {
     }
 
     fn load_kernel_module(&self, cmd: &CommandRunner, module: &str) -> Result<()> {
-        // In chroot mode, we configure modules to load on boot rather than loading now
+        // In chroot mode we configure modules to load on boot rather than loading now
         info!("Configuring kernel module for boot in chroot: {}", module);
-        let modules_conf = self.resolve_path("/etc/modules-load.d/deploytix-vm.conf");
-        let content = if std::path::Path::new(&modules_conf).exists() {
-            let existing = std::fs::read_to_string(&modules_conf)?;
+        const CONF_PATH: &str = "/etc/modules-load.d/deploytix-vm.conf";
+
+        if cmd.is_dry_run() {
+            println!(
+                "  [dry-run] append '{}' to {}{}",
+                module,
+                self.root,
+                CONF_PATH
+            );
+            return Ok(());
+        }
+
+        let resolved = self.resolve_path(CONF_PATH);
+        let content = if std::path::Path::new(&resolved).exists() {
+            let existing = std::fs::read_to_string(&resolved)?;
             if existing.lines().any(|l| l.trim() == module) {
-                return Ok(());
+                return Ok(()); // already present
             }
             format!("{}\n{}\n", existing.trim_end(), module)
         } else {
             format!("# Deploytix-vm: hypervisor kernel modules\n{}\n", module)
         };
 
-        if cmd.is_dry_run() {
-            println!("  [dry-run] write {} -> {}", modules_conf, module);
-        } else {
-            self.write_config(&format!("/etc/modules-load.d/deploytix-vm.conf"), &content)?;
-        }
-        Ok(())
+        // write_config takes the un-resolved path and resolves it internally
+        self.write_config(CONF_PATH, &content)
     }
 
     fn write_config(&self, path: &str, content: &str) -> Result<()> {
@@ -115,7 +129,11 @@ impl TargetSystem for ChrootTarget {
         program: &str,
         args: &[&str],
     ) -> Result<Option<Output>> {
-        let full_cmd = format!("{} {}", program, args.join(" "));
+        // Shell-quote each argument with single quotes so values containing
+        // spaces or metacharacters are passed correctly to bash -c.
+        let mut parts = vec![shell_quote(program)];
+        parts.extend(args.iter().map(|a| shell_quote(a)));
+        let full_cmd = parts.join(" ");
         cmd.run_in_chroot(&self.root, &full_cmd)
     }
 

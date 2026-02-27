@@ -30,13 +30,18 @@ pub fn generate_libvirt_xml(
         format!("<source file='{}'/>", disk_path)
     };
 
+    // Use 'q35' (without version pin) so libvirt selects the best supported
+    // machine type for the installed QEMU, rather than failing on a missing
+    // version-specific alias like 'pc-q35-9.0'.
+    // The <emulator> element is intentionally omitted so libvirt auto-detects
+    // the correct qemu-system-x86_64 binary from its capabilities.
     let xml = format!(
         r#"<domain type='kvm'>
   <name>{name}</name>
   <memory unit='MiB'>{memory}</memory>
   <vcpu placement='static'>{vcpus}</vcpu>
   <os>
-    <type arch='x86_64' machine='pc-q35-9.0'>hvm</type>
+    <type arch='x86_64' machine='q35'>hvm</type>
     <boot dev='cdrom'/>
     <boot dev='hd'/>
   </os>
@@ -49,7 +54,6 @@ pub fn generate_libvirt_xml(
   <on_reboot>restart</on_reboot>
   <on_crash>destroy</on_crash>
   <devices>
-    <emulator>/usr/bin/qemu-system-x86_64</emulator>
     <disk type='{disk_type}' device='disk'>
       <driver name='qemu' type='{disk_driver}'/>
       {disk_source}
@@ -65,7 +69,8 @@ pub fn generate_libvirt_xml(
       <source bridge='{bridge}'/>
       <model type='virtio'/>
     </interface>
-    <graphics type='vnc' port='-1' autoport='yes'/>
+    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1'/>
+    <listen type='address' address='127.0.0.1'/>
     <video>
       <model type='virtio'/>
     </video>
@@ -120,9 +125,9 @@ vif = ['bridge={bridge}']
 # Boot
 boot = "dc"
 
-# VNC console
+# VNC console — bound to localhost only; use SSH tunnelling for remote access
 vnc = 1
-vnclisten = "0.0.0.0"
+vnclisten = "127.0.0.1"
 
 # Serial console
 serial = 'pty'

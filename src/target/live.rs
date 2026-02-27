@@ -16,6 +16,12 @@ impl LiveTarget {
     }
 }
 
+impl Default for LiveTarget {
+    fn default() -> Self {
+        Self
+    }
+}
+
 impl TargetSystem for LiveTarget {
     fn install_packages(&self, cmd: &CommandRunner, pkgs: &[&str]) -> Result<()> {
         if pkgs.is_empty() {

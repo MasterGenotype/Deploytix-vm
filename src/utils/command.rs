@@ -1,7 +1,7 @@
 //! Command execution utilities
 
 use crate::utils::error::{DeploytixVmError, Result};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output, Stdio}; // Stdio kept for stdin(Stdio::null())
 use tracing::{debug, warn};
 
 /// Execute a command and return the output
@@ -38,26 +38,18 @@ pub fn run_command(program: &str, args: &[&str]) -> Result<Output> {
 }
 
 /// Execute a command and return stdout as string
-#[allow(dead_code)]
 pub fn run_command_output(program: &str, args: &[&str]) -> Result<String> {
     let output = run_command(program, args)?;
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// Execute a command, allowing it to fail (returns None on failure)
-#[allow(dead_code)]
-pub fn run_command_optional(program: &str, args: &[&str]) -> Option<String> {
-    run_command_output(program, args).ok()
-}
-
-/// Check if a command exists in PATH
+/// Check if a command exists by searching PATH directly (no subprocess)
 pub fn command_exists(program: &str) -> bool {
-    Command::new("which")
-        .arg(program)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
+    std::env::var_os("PATH")
+        .map(|paths| {
+            std::env::split_paths(&paths)
+                .any(|dir| dir.join(program).is_file())
+        })
         .unwrap_or(false)
 }
 
@@ -97,7 +89,6 @@ impl CommandRunner {
         }
     }
 
-    #[allow(dead_code)]
     pub fn run_output(&self, program: &str, args: &[&str]) -> Result<Option<String>> {
         if self.dry_run {
             log_dry_run(program, args);
