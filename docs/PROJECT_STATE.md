@@ -1,6 +1,6 @@
 # Deploytix-vm — Project State Document
 
-**Document version:** 1.0.0
+**Document version:** 1.1.0
 **Date:** 2026-09-09
 **Describes crate version:** `deploytix-vm` 0.1.0
 **Describes commit:** `622821d` ("Initial project scaffold: Deploytix-vm")
@@ -10,6 +10,10 @@
 >
 > Every claim below is either cited to `file.rs:line` or was verified by executing the binary. Nothing here is inferred from the README.
 
+> **Scope change in flight.** A decision has been taken to move host virtualization installation and initial setup to [Deploytix](https://github.com/MasterGenotype/Deploytix), leaving this repository responsible for virtualization management, guest provisioning, guest domain configuration, maintenance, and monitoring. See [`SCOPE_SPLIT.md`](./SCOPE_SPLIT.md).
+> 
+> **This document remains the accurate description of the code as it exists today** — none of the split has been implemented. Read it for what the code *does*; read SCOPE_SPLIT for what it is *becoming*. The build order in §5 below is superseded by the phasing in SCOPE_SPLIT §8, with one exception: Tier 0 still applies unchanged and still blocks every tagged release.
+
 ---
 
 ## Revision history
@@ -17,6 +21,7 @@
 | Doc version | Date | Crate | Commit | Summary |
 |---|---|---|---|---|
 | 1.0.0 | 2026-09-09 | 0.1.0 | `622821d` | Initial state document. Full capability/limitation/architecture audit of the scaffold commit. |
+| 1.1.0 | 2026-09-09 | 0.1.0 | `74289ed` | Cross-referenced the accepted responsibility split (`SCOPE_SPLIT.md`). No findings changed — the codebase is unmodified. |
 
 **Maintenance rule:** bump the minor version when capabilities change (a gap in §4 is closed, a module gains real behaviour); bump the patch version for corrections and clarifications; bump the major version when the architecture in §3 stops being an accurate description. Always update the *Describes commit* header in the same change.
 
